@@ -155,3 +155,18 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# --- VoiceAICloner (Python app) ---
+# Private runtime (uv, Python, caches) and virtualenv
+.runtime/
+.venv/
+# User data: voices, history, downloaded models, settings, logs
+data/
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
