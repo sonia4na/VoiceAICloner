@@ -182,11 +182,21 @@ def friendly_error(exc: BaseException) -> str:
     return text
 
 
-async def sse_events(events: EventLog, is_disconnected: Callable[[], Any], *, start_seq: int = 0, stop_on_terminal: bool = True, heartbeat: float = 15.0) -> AsyncIterator[bytes]:
+async def sse_events(
+    events: EventLog,
+    is_disconnected: Callable[[], Any],
+    *,
+    start_seq: int = 0,
+    stop_on_terminal: bool = True,
+    heartbeat: float = 15.0,
+    should_stop: Callable[[], bool] | None = None,
+) -> AsyncIterator[bytes]:
     seq = start_seq
     last_send = time.monotonic()
     yield b"retry: 2000\n\n"
     while True:
+        if should_stop is not None and should_stop():
+            return
         batch = events.since(seq)
         for ev in batch:
             seq = ev["seq"]

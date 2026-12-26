@@ -105,6 +105,15 @@ export function StudioPage() {
     }
   }, [runner.state.item, bumpHistory]);
 
+  // Stopping a generation brings back whatever was on screen before it started.
+  const previousItem = useRef<HistoryItem | null>(null);
+  useEffect(() => {
+    if (runner.state.cancelled && previousItem.current) {
+      setItem(previousItem.current);
+      previousItem.current = null;
+    }
+  }, [runner.state.cancelled]);
+
   useEffect(() => {
     if (!studioRequest || studioRequest.nonce === handled.current) return;
     handled.current = studioRequest.nonce;
@@ -134,6 +143,7 @@ export function StudioPage() {
     (opts: { newSeed?: boolean } = {}) => {
       if (!voice || !text.trim()) return;
       setMissing(null);
+      previousItem.current = item;
       setItem(null);
       const useSeed = opts.newSeed ? null : seed;
       void runner
@@ -152,7 +162,7 @@ export function StudioPage() {
           else toastError(err);
         });
     },
-    [voice, text, styleId, language, seed, instruct, runner, modelKey, toastError],
+    [voice, text, styleId, language, seed, instruct, runner, modelKey, toastError, item],
   );
 
   const stop = useCallback(() => {

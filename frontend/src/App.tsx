@@ -1,4 +1,4 @@
-import { History, Loader2, Mic, Settings as SettingsIcon, Unplug, Wand2 } from "lucide-react";
+import { History, Loader2, Mic, Power, Settings as SettingsIcon, Unplug, Wand2 } from "lucide-react";
 import { EnginePill, Toasts } from "./components/Feedback";
 import { HistoryPage } from "./pages/History";
 import { Onboarding } from "./pages/Onboarding";
@@ -31,8 +31,22 @@ function Disconnected() {
   );
 }
 
+function Stopped() {
+  return (
+    <div className="splash">
+      <div className="stopped-screen">
+        <Power size={40} />
+        <h2>VoiceAICloner has stopped</h2>
+        <p className="muted">You can close this window. Double-click VoiceAICloner to start it again.</p>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
-  const { system, connected, route, go, voices } = useApp();
+  const { system, connected, stopped, route, go, voices } = useApp();
+
+  if (stopped) return <Stopped />;
 
   if (!system) {
     return (

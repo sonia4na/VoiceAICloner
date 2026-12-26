@@ -592,9 +592,6 @@ a {
 .stopped-screen h2 {
   justify-content: center;
 }
-.stopped-screen {
-  margin: 12vh auto;
-}
 
 /* ---------- feedback ---------- */
 .toasts {

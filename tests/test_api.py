@@ -161,3 +161,25 @@ def test_spa_fallback_serves_html(client):
     r = client.get("/studio")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
     assert client.get("/api/nope").status_code == 404
+
+def test_event_stream_ends_when_app_quits(tmp_path):
+    import asyncio
+
+    from voiceaicloner.jobs import sse_events
+
+    state = AppState(tmp_path / "data", fake=True)
+
+    async def connected():
+        return False
+
+    async def consume():
+        chunks = []
+        async for chunk in sse_events(state.events, connected, stop_on_terminal=False, should_stop=state.stopping):
+            chunks.append(chunk)
+            state.shutdown_requested = True
+        return chunks
+
+    try:
+        assert asyncio.run(asyncio.wait_for(consume(), timeout=2)) == [b"retry: 2000\n\n"]
+    finally:
+        state.close()

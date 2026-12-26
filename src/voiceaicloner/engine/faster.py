@@ -10,7 +10,7 @@ from typing import Iterator
 
 import numpy as np
 
-from .base import EngineInfo, GenParams, language_arg, seed_everything
+from .base import EngineInfo, GenParams, import_sox_quietly, language_arg, seed_everything
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +32,7 @@ class FasterEngine:
         return EngineInfo(backend="metal", engine="faster-ggml", label="Apple Metal · GGML", streaming=True)
 
     def load(self, source: str, kind: str = "base") -> None:
+        import_sox_quietly()
         from faster_qwen3_tts import FasterQwen3TTS
 
         self.kind = kind

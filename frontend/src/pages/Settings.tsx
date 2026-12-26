@@ -6,9 +6,8 @@ import { ModelRow } from "../components/Models";
 import { useApp } from "../store";
 
 export function SettingsPage() {
-  const { system, settings, engine, models, voices, updateSettings, toast, toastError } = useApp();
+  const { system, settings, engine, models, voices, updateSettings, toast, toastError, quitApp } = useApp();
   const [quitting, setQuitting] = useState(false);
-  const [stopped, setStopped] = useState(false);
 
   if (!system || !settings) return null;
 
@@ -29,15 +28,6 @@ export function SettingsPage() {
     }
   };
 
-  const quit = async () => {
-    try {
-      await api.post("/shutdown");
-    } catch {
-      /* server is going away */
-    }
-    setStopped(true);
-  };
-
   const addShortcut = async () => {
     try {
       await api.post("/shortcut");
@@ -51,16 +41,6 @@ export function SettingsPage() {
   const order = ["base-1.7b", "base-0.6b", "design-1.7b", "whisper"];
   const modelList = Object.values(models).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   const used = modelList.filter((m) => m.installed).reduce((s, m) => s + m.size_mb, 0);
-
-  if (stopped) {
-    return (
-      <div className="stopped-screen">
-        <Power size={40} />
-        <h2>VoiceAICloner has stopped</h2>
-        <p className="muted">You can close this window. Double-click VoiceAICloner to start it again.</p>
-      </div>
-    );
-  }
 
   return (
     <div className="page settings">
@@ -219,7 +199,7 @@ export function SettingsPage() {
           title="Quit VoiceAICloner?"
           message="This stops the app in the background and frees your graphics card memory."
           confirmLabel="Quit"
-          onConfirm={() => void quit()}
+          onConfirm={() => void quitApp()}
           onClose={() => setQuitting(false)}
         />
       )}

@@ -37,6 +37,8 @@ interface AppState {
   voices: Voice[];
   voicesLoaded: boolean;
   connected: boolean;
+  stopped: boolean;
+  quitApp: () => Promise<void>;
   route: Route;
   go: (r: Route) => void;
   refreshSystem: () => Promise<void>;
@@ -70,6 +72,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [voices, setVoices] = useState<Voice[]>([]);
   const [voicesLoaded, setVoicesLoaded] = useState(false);
   const [connected, setConnected] = useState(true);
+  const [stopped, setStopped] = useState(false);
+  const eventsCtrl = useRef<AbortController | null>(null);
   const [route, setRoute] = useState<Route>(routeFromHash());
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [studioRequest, setStudioRequest] = useState<StudioRequest | null>(null);
@@ -174,6 +178,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const ctrl = new AbortController();
+    eventsCtrl.current = ctrl;
     const run = async () => {
       let down = false;
       while (!ctrl.signal.aborted) {
@@ -214,6 +219,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => ctrl.abort();
   }, [refreshSystem, refreshVoices]);
 
+  const quitApp = useCallback(async () => {
+    // Stop watching the server first so its disappearance isn't shown as a crash.
+    eventsCtrl.current?.abort();
+    setStopped(true);
+    try {
+      await api.post("/shutdown");
+    } catch {
+      /* server is going away */
+    }
+    window.close();
+  }, []);
+
   const value = useMemo<AppState>(
     () => ({
       system,
@@ -223,6 +240,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       voices,
       voicesLoaded,
       connected,
+      stopped,
+      quitApp,
       route,
       go,
       refreshSystem,
@@ -248,6 +267,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       voices,
       voicesLoaded,
       connected,
+      stopped,
+      quitApp,
       route,
       go,
       refreshSystem,

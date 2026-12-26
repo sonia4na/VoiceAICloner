@@ -93,7 +93,7 @@ async def job_events(job_id: str, request: Request, after: int = 0, last_event_i
     if last_event_id and last_event_id.isdigit():
         start = max(start, int(last_event_id))
     return StreamingResponse(
-        sse_events(job.events, request.is_disconnected, start_seq=start),
+        sse_events(job.events, request.is_disconnected, start_seq=start, should_stop=state.stopping),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

@@ -80,3 +80,28 @@ def seed_everything(seed: int | None) -> None:
 
 def language_arg(language: str | None) -> str:
     return (language or "Auto").strip() or "Auto"
+
+
+def import_sox_quietly() -> None:
+    """qwen_tts imports the `sox` package, which runs `sox -h` in a shell at import time. SoX isn't
+    needed, but without it the shell prints "'sox' is not recognized..." straight to the console."""
+    import os
+    import sys
+
+    if "sox" in sys.modules:
+        return
+    try:
+        saved = os.dup(2)
+    except OSError:
+        saved = None
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull, 2)
+        import sox  # noqa: F401
+    except Exception:  # noqa: BLE001
+        pass
+    finally:
+        if saved is not None:
+            os.dup2(saved, 2)
+            os.close(saved)
+        os.close(devnull)

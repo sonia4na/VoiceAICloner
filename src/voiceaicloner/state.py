@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
+from typing import Any
 
 from .config import Paths, SettingsStore, configure_environment, default_data_dir
 from .downloads import DownloadManager
@@ -32,7 +33,12 @@ class AppState:
         self.transcriber = Transcriber(self.downloads, fake=self.fake)
         self.transcriber.submit_unload = lambda: self.worker.submit(self.transcriber.unload_if_idle, priority=30)
         self.port: int | None = None
+        self.server: Any = None
         self.shutdown_requested = False
+
+    def stopping(self) -> bool:
+        """True once the app is quitting, so long-lived event streams can end and let the server exit."""
+        return self.shutdown_requested or bool(getattr(self.server, "should_exit", False))
 
     def preload(self) -> None:
         """Warm the default model in the background so the first generation is quick."""

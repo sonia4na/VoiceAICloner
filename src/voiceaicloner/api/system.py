@@ -50,7 +50,7 @@ def system(state: AppState = Depends(get_state)) -> dict:
 async def events(request: Request, state: AppState = Depends(get_state)):
     start = state.events.last_seq
     return StreamingResponse(
-        sse_events(state.events, request.is_disconnected, start_seq=start, stop_on_terminal=False),
+        sse_events(state.events, request.is_disconnected, start_seq=start, stop_on_terminal=False, should_stop=state.stopping),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

@@ -10,7 +10,7 @@ from typing import Iterator
 import numpy as np
 import soundfile as sf
 
-from .base import EngineInfo, GenParams, language_arg, seed_everything
+from .base import EngineInfo, GenParams, import_sox_quietly, language_arg, seed_everything
 
 LABELS = {
     "cuda": "NVIDIA GPU · compatibility mode",
@@ -32,6 +32,7 @@ class ReferenceEngine:
         return EngineInfo(backend=self.device, engine="reference", label=LABELS.get(self.device, self.device), streaming=False)
 
     def load(self, source: str, kind: str = "base") -> None:
+        import_sox_quietly()
         import torch
         from qwen_tts import Qwen3TTSModel
 

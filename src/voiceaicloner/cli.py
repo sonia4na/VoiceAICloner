@@ -22,7 +22,7 @@ from .config import DEFAULT_PORT, Paths, default_data_dir
 
 log = logging.getLogger("voiceaicloner")
 
-QUIET_LOGGERS = ("httpx", "httpcore", "huggingface_hub", "urllib3", "filelock", "transformers", "torio", "numba")
+QUIET_LOGGERS = ("httpx", "httpcore", "huggingface_hub", "urllib3", "filelock", "transformers", "torio", "numba", "qwen_tts")
 # Harmless third-party warnings (missing SoX binary, sample-rate fallback, HF hub notices)
 # that would only confuse users. Filtered on the handlers because `sox` resets its own
 # logger level when imported.
@@ -53,6 +53,39 @@ def setup_logging(paths: Paths, verbose: bool = False) -> None:
     for name in QUIET_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+
+
+def patch_windows_connection_reset() -> None:
+    """Work around a CPython quirk on Windows.
+
+    When the browser drops a connection (e.g. an audio preload it no longer needs),
+    `_call_connection_lost` raises ConnectionResetError from `sock.shutdown()` before it
+    closes the socket and detaches it from the server. That prints a scary traceback and
+    makes Quit wait for uvicorn's graceful-shutdown timeout. Finish the cleanup instead.
+    """
+    if sys.platform != "win32":
+        return
+    from asyncio import proactor_events
+
+    transport = proactor_events._ProactorBasePipeTransport
+    original = transport._call_connection_lost
+    if getattr(original, "_vac_patched", False):
+        return
+
+    def call_connection_lost(self, exc):  # type: ignore[no-untyped-def]
+        try:
+            original(self, exc)
+        except ConnectionResetError:
+            if self._sock is not None:
+                self._sock.close()
+                self._sock = None
+            server, self._server = self._server, None
+            if server is not None:
+                server._detach()
+            self._called_connection_lost = True
+
+    call_connection_lost._vac_patched = True  # type: ignore[attr-defined]
+    transport._call_connection_lost = call_connection_lost
 
 
 def _port_free(port: int) -> bool:
@@ -157,6 +190,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
             time.sleep(0.05)
 
     threading.Thread(target=when_ready, daemon=True).start()
+    patch_windows_connection_reset()
     server.run()
     return 0
 
