@@ -30,7 +30,7 @@ class EventLog:
     def emit(self, type_: str, **data: Any) -> dict:
         with self._lock:
             self._seq += 1
-            event = {"seq": self._seq, "type": type_, **data}
+            event = {**data, "seq": self._seq, "type": type_}
             self._events.append(event)
             if self._maxlen and len(self._events) > self._maxlen:
                 del self._events[: len(self._events) - self._maxlen]
@@ -85,6 +85,7 @@ class GpuWorker:
         self._pending: dict[int, Job | None] = {}
         self._lock = threading.Lock()
         self.current: Job | None = None
+        self.busy = False
         self._thread = threading.Thread(target=self._run, name="gpu-worker", daemon=True)
         self._stopped = False
         self._thread.start()
@@ -100,7 +101,7 @@ class GpuWorker:
     def queue_position(self, job: Job) -> int:
         with self._lock:
             ahead = sum(1 for j in self._pending.values() if j is not job)
-        return ahead + (1 if self.current is not None and self.current is not job else 0)
+        return ahead + (1 if self.busy and self.current is not job else 0)
 
     def _run(self) -> None:
         while not self._stopped:
@@ -114,12 +115,14 @@ class GpuWorker:
                 fut.set_result(None)
                 continue
             self.current = job
+            self.busy = True
             try:
                 fut.set_result(fn())
             except BaseException as exc:  # noqa: BLE001
                 fut.set_exception(exc)
             finally:
                 self.current = None
+                self.busy = False
 
     def stop(self) -> None:
         self._stopped = True

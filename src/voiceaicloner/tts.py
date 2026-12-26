@@ -9,6 +9,8 @@ from dataclasses import asdict, dataclass, replace
 import numpy as np
 
 from . import audio as A
+from .config import write_json_atomic
+from .downloads import ModelMissing
 from .engine.base import GenParams
 from .jobs import Job, JobCancelled
 from .models_catalog import CATALOG
@@ -54,16 +56,18 @@ def _check_model(state: AppState, key: str, kind: str) -> None:
     spec = CATALOG.get(key)
     if spec is None or spec.kind != kind:
         raise ValueError(f"'{key}' can't be used here.")
+    if not state.downloads.is_installed(key, state.engine.files_backend):
+        raise ModelMissing(key)
 
 
 def _stream_segment(job: Job, engine, index: int, text: str, ref_path, ref_text: str, params: GenParams) -> np.ndarray:
     job.emit("segment_start", index=index)
     chunks: list[np.ndarray] = []
-    for seq, chunk in enumerate(engine.stream_clone(text, ref_path, ref_text, params, max_new_tokens_for(text), job.cancel_event)):
+    for n, chunk in enumerate(engine.stream_clone(text, ref_path, ref_text, params, max_new_tokens_for(text), job.cancel_event)):
         if chunk.size == 0:
             continue
         chunks.append(chunk)
-        job.emit("audio", index=index, seq=seq, pcm=A.pcm16_b64(chunk))
+        job.emit("audio", index=index, chunk=n, pcm=A.pcm16_b64(chunk))
     if job.cancelled:
         raise JobCancelled()
     raw = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
@@ -147,6 +151,7 @@ def start_regenerate_segment(state: AppState, item_id: str, index: int, text: st
     new_seed = seed if seed is not None else _new_seed()
     params = GenParams(**{**item.get("params", {}), "seed": new_seed})
     model_key = item.get("model_key") or state.settings.get().model_key
+    _check_model(state, model_key, "base")
 
     job = Job("regenerate", {"item_id": item_id, "index": index})
 
@@ -170,6 +175,7 @@ def start_design(state: AppState, instruct: str, text: str, language: str = "Aut
     if len(text) > 400:
         raise ValueError("Keep the sample sentence short (under 400 characters).")
     seed = seed if seed is not None else _new_seed()
+    _check_model(state, "design-1.7b", "design")
     params = GenParams(language=language or "Auto", seed=seed)
     job = Job("design", {"instruct": instruct})
 
@@ -178,15 +184,17 @@ def start_design(state: AppState, instruct: str, text: str, language: str = "Aut
         job.emit("plan", lead_ms=0, seed=seed, segments=[{"index": 0, "text": text, "pause_after_ms": 0}])
         job.emit("segment_start", index=0)
         chunks = []
-        for seq, chunk in enumerate(engine.stream_design(text, instruct, params, max_new_tokens_for(text), job.cancel_event)):
+        for n, chunk in enumerate(engine.stream_design(text, instruct, params, max_new_tokens_for(text), job.cancel_event)):
             chunks.append(chunk)
-            job.emit("audio", index=0, seq=seq, pcm=A.pcm16_b64(chunk))
+            job.emit("audio", index=0, chunk=n, pcm=A.pcm16_b64(chunk))
         if job.cancelled:
             raise JobCancelled()
         raw = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
         audio = A.prepare_reference(raw)
         A.write_wav(state.paths.tmp / f"design-{job.id}.wav", audio)
+        preview = {"id": job.id, "text": text, "instruct": instruct, "language": params.language, "duration": A.duration(audio), "seed": seed}
+        write_json_atomic(state.paths.tmp / f"design-{job.id}.json", preview)
         job.emit("segment_done", index=0, duration=A.duration(audio))
-        job.emit("done", preview={"id": job.id, "text": text, "instruct": instruct, "language": params.language, "duration": A.duration(audio), "seed": seed})
+        job.emit("done", preview=preview)
 
     return state.jobs.start(job, run)
