@@ -62,6 +62,7 @@ export interface SystemInfo {
   voice_count: number;
   models: ModelStatus[];
   fake: boolean;
+  platform: string;
 }
 
 export interface Style {

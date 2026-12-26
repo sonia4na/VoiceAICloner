@@ -140,6 +140,7 @@ class DownloadManager:
         done_bytes = 0
         stop = threading.Event()
         samples: list[tuple[float, int]] = []
+        smoothed = [0.0]
 
         def poll() -> None:
             while not stop.wait(0.5):
@@ -153,11 +154,15 @@ class DownloadManager:
                 current = min(total, done_bytes + partial)
                 now = time.monotonic()
                 samples.append((now, current))
-                while samples and now - samples[0][0] > 8:
+                # Xet storage reports progress in large chunks, so average over a long
+                # window and then smooth again to keep speed/ETA from jumping around.
+                while samples and now - samples[0][0] > 15:
                     samples.pop(0)
-                speed = 0.0
+                window = 0.0
                 if len(samples) > 1 and samples[-1][0] > samples[0][0]:
-                    speed = (samples[-1][1] - samples[0][1]) / (samples[-1][0] - samples[0][0])
+                    window = (samples[-1][1] - samples[0][1]) / (samples[-1][0] - samples[0][0])
+                smoothed[0] = window if smoothed[0] == 0 else 0.85 * smoothed[0] + 0.15 * window
+                speed = smoothed[0]
                 eta = (total - current) / speed if speed > 1 else None
                 self._update(
                     spec.key,

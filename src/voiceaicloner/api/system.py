@@ -14,7 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from .. import __version__
-from ..config import LANGUAGES, Settings
+from ..config import LANGUAGES, PROJECT_ROOT, Settings
 from ..jobs import sse_events
 from ..models_catalog import CATALOG
 from ..state import AppState
@@ -42,6 +42,7 @@ def system(state: AppState = Depends(get_state)) -> dict:
         "voice_count": len(state.voices.list()),
         "models": state.downloads.all_status(backend),
         "fake": state.fake,
+        "platform": sys.platform,
     }
 
 
@@ -144,6 +145,26 @@ def open_folder(req: FolderRequest, state: AppState = Depends(get_state)) -> dic
     else:
         subprocess.Popen(["xdg-open", str(target)])
     return {"ok": True, "path": str(target)}
+
+
+@router.post("/shortcut")
+def create_shortcut() -> dict:
+    script = PROJECT_ROOT / "scripts" / "create-shortcut.ps1"
+    if sys.platform != "win32" or not script.is_file():
+        raise ValueError("Shortcuts can only be created on Windows.")
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Quiet"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=0x08000000,  # CREATE_NO_WINDOW
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"Couldn't create the shortcut: {exc}") from exc
+    if result.returncode != 0:
+        raise ValueError("Couldn't create the shortcut: " + (result.stderr.strip().splitlines() or ["unknown error"])[-1])
+    return {"ok": True}
 
 
 @router.post("/shutdown")

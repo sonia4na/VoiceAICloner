@@ -23,6 +23,16 @@ from .config import DEFAULT_PORT, Paths, default_data_dir
 log = logging.getLogger("voiceaicloner")
 
 QUIET_LOGGERS = ("httpx", "httpcore", "huggingface_hub", "urllib3", "filelock", "transformers", "torio", "numba")
+# Harmless third-party warnings (missing SoX binary, sample-rate fallback, HF hub notices)
+# that would only confuse users. Filtered on the handlers because `sox` resets its own
+# logger level when imported.
+MUTED_WARNINGS = ("sox", "faster_qwen3_tts", "huggingface_hub")
+
+
+def _drop_muted(record: logging.LogRecord) -> bool:
+    if record.levelno >= logging.ERROR:
+        return True
+    return not any(record.name == m or record.name.startswith(m + ".") for m in MUTED_WARNINGS)
 
 
 def setup_logging(paths: Paths, verbose: bool = False) -> None:
@@ -31,16 +41,17 @@ def setup_logging(paths: Paths, verbose: bool = False) -> None:
     root.setLevel(logging.DEBUG if verbose else logging.INFO)
     console = logging.StreamHandler(sys.stdout)
     console.setFormatter(fmt)
+    console.addFilter(_drop_muted)
     root.addHandler(console)
     try:
         fh = logging.handlers.RotatingFileHandler(paths.logs / "app.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
         fh.setFormatter(fmt)
+        fh.addFilter(_drop_muted)
         root.addHandler(fh)
     except OSError:
         pass
     for name in QUIET_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
-    logging.getLogger("huggingface_hub.utils._http").setLevel(logging.ERROR)
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
 
@@ -219,9 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--verbose", action="store_true")
     doctor = sub.add_parser("doctor", help="check the installation")
     doctor.add_argument("--data-dir", default=None)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv or argv[0] not in ("serve", "doctor", "-h", "--help", "--version"):
+        argv = ["serve", *argv]
     args = parser.parse_args(argv)
-    if args.cmd is None:
-        args = parser.parse_args(["serve", *(argv or sys.argv[1:])])
     if args.cmd == "doctor":
         return cmd_doctor(args)
     return cmd_serve(args)

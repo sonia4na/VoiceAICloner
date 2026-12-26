@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Cpu, FolderOpen, Power, RefreshCw, RotateCcw } from "lucide-react";
+import { Cpu, FolderOpen, MonitorUp, Power, RefreshCw, RotateCcw } from "lucide-react";
 import { api, formatSize } from "../api";
 import { Confirm } from "../components/Modal";
 import { ModelRow } from "../components/Models";
@@ -36,6 +36,15 @@ export function SettingsPage() {
       /* server is going away */
     }
     setStopped(true);
+  };
+
+  const addShortcut = async () => {
+    try {
+      await api.post("/shortcut");
+      toast("Added VoiceAICloner to your Desktop and Start menu.", "success");
+    } catch (err) {
+      toastError(err);
+    }
   };
 
   const set = (patch: Parameters<typeof updateSettings>[0]) => void updateSettings(patch).catch(toastError);
@@ -178,7 +187,15 @@ export function SettingsPage() {
           <button className="btn small" onClick={() => void openFolder("data")}>
             <FolderOpen size={14} /> Everything
           </button>
+          {system.platform === "win32" && (
+            <button className="btn small" onClick={() => void addShortcut()}>
+              <MonitorUp size={14} /> Add desktop shortcut
+            </button>
+          )}
         </div>
+        {system.platform === "darwin" && (
+          <p className="small muted">Tip: drag VoiceAICloner.command into the right side of your Dock to start it with one click.</p>
+        )}
       </section>
 
       <section className="card">

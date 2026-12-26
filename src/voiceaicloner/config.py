@@ -63,6 +63,7 @@ def configure_environment(paths: Paths) -> None:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
+    os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
     os.environ.setdefault("FQWEN3TTS_QWENTTS_REF_CACHE_DIR", str(paths.models / "qwentts_refs"))
 
 
