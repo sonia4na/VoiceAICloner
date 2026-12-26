@@ -78,7 +78,7 @@ if [ "$SYNCED" = 0 ] || [ "$HEALTHY" = 0 ]; then
   fi
   if [ "$FIRST" = 1 ]; then
     say "Installing the AI runtime (Python, PyTorch and friends)." 36
-    say "This downloads about 1 GB and takes a few minutes." 36
+    say "This downloads a few hundred MB and takes a few minutes." 36
   else
     say "Updating the runtime..." 36
   fi

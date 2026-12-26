@@ -63,4 +63,9 @@ foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFo
     [VoiceAICloner.ShellLink]::Save($lnk, $target, $Root, $icon, 'Local custom-voice text-to-speech', $SW_SHOWMINNOACTIVE)
 }
 
+# Remembered so the launcher can repoint the shortcuts if this folder is moved.
+$runtimeDir = Join-Path $Root '.runtime'
+New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
+Set-Content -Path (Join-Path $runtimeDir 'shortcuts-for.txt') -Value $Root -Encoding UTF8
+
 if (-not $Quiet) { Write-Host 'Shortcuts created on the Desktop and in the Start menu.' }

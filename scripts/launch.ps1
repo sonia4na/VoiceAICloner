@@ -119,6 +119,17 @@ if (-not ($synced -and $healthy)) {
     }
 }
 
+# Shortcuts made before the folder was moved still point at the old place; refresh them.
+$ShortcutStamp = Join-Path $Runtime 'shortcuts-for.txt'
+if ((Test-Path $ShortcutStamp) -and ((Get-Content $ShortcutStamp -Raw -Encoding UTF8).Trim() -ne $Root)) {
+    try {
+        & (Join-Path $PSScriptRoot 'create-shortcut.ps1') -Quiet
+        Write-Log "Shortcuts updated for the new folder location: $Root"
+    } catch {
+        Write-Log "Couldn't update shortcuts: $($_.Exception.Message)"
+    }
+}
+
 # 3. Run. The app opens its own window; closing this console window quits it.
 Write-Log 'Starting the app'
 & $Python -m voiceaicloner serve @AppArgs
